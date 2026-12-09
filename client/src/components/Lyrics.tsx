@@ -18,6 +18,8 @@ interface Props {
   /** TV 等场景用 instant 滚动降低布局成本 */
   instantScroll?: boolean;
   mobileCentered?: boolean;
+  /** retro 时歌词改奶油色系，默认 modern 不变 */
+  tone?: 'modern' | 'retro';
 }
 
 const SIDE_WINDOW = 5;
@@ -52,6 +54,7 @@ interface LyricRowProps {
   line: LyricLine;
   isActive: boolean;
   isPast: boolean;
+  tone?: 'modern' | 'retro';
   distance: number;
   showTranslation: boolean;
   isSide: boolean;
@@ -66,6 +69,7 @@ const LyricRow = memo(function LyricRow({
   line,
   isActive,
   isPast,
+  tone = 'modern',
   distance,
   showTranslation,
   isSide,
@@ -75,6 +79,7 @@ const LyricRow = memo(function LyricRow({
   onSeek,
   activeRef,
 }: LyricRowProps) {
+  const retro = tone === 'retro';
   // 统一固定字号，仅通过 GPU transform + opacity 实现焦点放大与层次衰减，换句零回流零行宽抖动
   const baseTextCls = isSide
     ? isLarge
@@ -113,14 +118,18 @@ const LyricRow = memo(function LyricRow({
         canSeek
           ? 'cursor-pointer px-3.5 py-2 -mx-3.5 hover:bg-white/[0.06] active:bg-white/[0.09]'
           : 'px-2 py-1.5 -mx-2'
-      } ${isActive ? 'scale-[1.045] font-semibold text-white' : 'scale-100 font-medium text-white'}`}
-      style={isActive ? { textShadow: '0 2px 26px rgba(255, 255, 255, 0.24)' } : undefined}
+      } ${isActive ? 'scale-[1.045] font-semibold' : 'scale-100 font-medium'} ${retro ? 'text-[#f7efdb]' : 'text-white'}`}
+      style={isActive ? { textShadow: retro ? '0 2px 26px rgba(240, 200, 120, 0.3)' : '0 2px 26px rgba(255, 255, 255, 0.24)' } : undefined}
     >
       {/* 桌面侧栏当前句微光定位竖条：零重排纯透明切换 */}
       {isSide && (
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute left-0 top-1/2 hidden h-6 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-white via-white/90 to-netease-red/85 shadow-[0_0_12px_rgba(255,255,255,0.45)] transition-opacity duration-300 lg:block ${
+          className={`pointer-events-none absolute left-0 top-1/2 hidden h-6 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b transition-opacity duration-300 lg:block ${
+            retro
+              ? 'from-[#f0d9a0] via-[#e8cf92]/90 to-[#b98a3e]/85 shadow-[0_0_12px_rgba(240,200,120,0.5)]'
+              : 'from-white via-white/90 to-netease-red/85 shadow-[0_0_12px_rgba(255,255,255,0.45)]'
+          } ${
             isActive ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -131,7 +140,9 @@ const LyricRow = memo(function LyricRow({
           {showTranslation && line.translation && (
             <p
               className={`mt-1 leading-relaxed ${translationSizeCls} ${
-                isActive ? 'font-normal text-white/78' : 'font-normal text-white/65'
+                retro
+                  ? (isActive ? 'font-normal text-[#efe3c2]/80' : 'font-normal text-[#efe3c2]/65')
+                  : (isActive ? 'font-normal text-white/78' : 'font-normal text-white/65')
               }`}
             >
               {line.translation}
@@ -161,6 +172,7 @@ function LyricsContent({
   scrollable = false,
   instantScroll = false,
   mobileCentered = false,
+  tone = 'modern',
 }: ContentProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLDivElement>(null);
@@ -386,6 +398,7 @@ function LyricsContent({
                   line={line}
                   isActive={isActive}
                   isPast={isPast}
+                  tone={tone}
                   distance={distance}
                   showTranslation={showTranslation}
                   isSide={isSide}

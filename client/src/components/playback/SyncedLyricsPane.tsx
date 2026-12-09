@@ -12,6 +12,8 @@ interface Props {
   /** TV 大屏降低滚动动画成本 */
   instantScroll?: boolean;
   mobileCentered?: boolean;
+  /** retro 时歌词改奶油色系，默认 modern 不变 */
+  tone?: 'modern' | 'retro';
 }
 
 function SyncedLyricsPane({
@@ -22,6 +24,7 @@ function SyncedLyricsPane({
   scrollable = false,
   instantScroll = false,
   mobileCentered = false,
+  tone = 'modern',
 }: Props) {
   const currentTime = useSmoothPlaybackTime();
 
@@ -35,6 +38,7 @@ function SyncedLyricsPane({
       scrollable={scrollable}
       instantScroll={instantScroll}
       mobileCentered={mobileCentered}
+      tone={tone}
     />
   );
 }
