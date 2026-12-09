@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import {
-  ChevronDown, Play, Pause, SkipForward, Loader2, Tv, Check, RotateCcw, RotateCw,
+  ChevronDown, Play, Pause, SkipForward, Loader2, Tv, Check, RotateCcw, RotateCw, Disc3,
 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { copyToClipboard } from '../lib/copyToClipboard';
@@ -29,6 +29,7 @@ import PlayModeButton from './PlayModeButton';
 import AmbientCoverLayers from './AmbientCoverLayers';
 import { updateMediaSessionPlaybackState } from '../lib/mediaSession';
 import { canPauseInRoom, canSeekInRoom } from '../lib/roomPermissions';
+import { readPlayerTheme, writePlayerTheme, type PlayerTheme } from '../lib/playerTheme';
 
 interface Props {
   onClose: () => void;
@@ -99,6 +100,8 @@ export default memo(function PlayerPage({ onClose }: Props) {
   const [showTranslation, setShowTranslation] = useState(
     () => roomVisualFxLive.current.lyricShowTranslation !== false,
   );
+  const [playerTheme, setPlayerTheme] = useState<PlayerTheme>(() => readPlayerTheme());
+  const retro = playerTheme === 'retro';
   const prevPlayingRef = useRef(isPlaying);
   const closeTimerRef = useRef<number | null>(null);
   const offsetHudTimerRef = useRef<number | null>(null);
@@ -169,6 +172,14 @@ export default memo(function PlayerPage({ onClose }: Props) {
 
   const handleToggleTranslation = useCallback(() => {
     patchRoomVisualFx({ lyricShowTranslation: !roomVisualFxLive.current.lyricShowTranslation });
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    setPlayerTheme((prev) => {
+      const next: PlayerTheme = prev === 'retro' ? 'modern' : 'retro';
+      writePlayerTheme(next);
+      return next;
+    });
   }, []);
 
   const handleAdjustLyrics = async (delta: number) => {
@@ -274,8 +285,19 @@ export default memo(function PlayerPage({ onClose }: Props) {
   const coverUrl = getCoverUrl(current, 'medium');
 
   return (
-    <div className={`fixed inset-0 z-[60] flex flex-col overflow-hidden isolate bg-[#09090b] ${closing ? 'om-player-sheet-out' : 'om-player-sheet-in'}`}>
+    <div className={`fixed inset-0 z-[60] flex flex-col overflow-hidden isolate ${retro ? 'bg-[#150d06]' : 'bg-[#09090b]'} ${closing ? 'om-player-sheet-out' : 'om-player-sheet-in'}`}>
       <AmbientCoverLayers coverUrl={coverUrl} />
+      {retro && (
+        /* 复古主题暖褐罩：压住封面模糊的冷色，统一成暖褐底（纯渐变叠加，零滤镜开销） */
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1]"
+          style={{
+            background:
+              'linear-gradient(158deg, rgba(74,50,26,0.8) 0%, rgba(43,29,15,0.88) 46%, rgba(20,12,5,0.95) 100%)',
+          }}
+        />
+      )}
 
       <header className="relative z-10 mx-auto flex w-full max-w-[1480px] flex-shrink-0 items-center gap-2 px-3 py-2.5 sm:px-6 sm:py-3.5 2xl:px-10 2xl:py-6 safe-top">
         <Tooltip side="bottom" content="收起歌词页 (Esc)">
@@ -283,7 +305,11 @@ export default memo(function PlayerPage({ onClose }: Props) {
             type="button"
             onClick={handleAnimatedClose}
             aria-label="收起播放器"
-            className="om-press flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.06] text-white/85 transition-colors hover:bg-white/[0.14] hover:text-white sm:h-10 sm:w-10 2xl:h-14 2xl:w-14"
+            className={`om-press flex h-9 w-9 items-center justify-center rounded-full border transition-colors sm:h-10 sm:w-10 2xl:h-14 2xl:w-14 ${
+              retro
+                ? 'border-[#e8d9b8]/[0.22] bg-[#f5ecd7]/[0.07] text-[#f5ecd7]/85 hover:bg-[#f5ecd7]/[0.15] hover:text-[#f7efdb]'
+                : 'border-white/[0.1] bg-white/[0.06] text-white/85 hover:bg-white/[0.14] hover:text-white'
+            }`}
           >
             <ChevronDown className="h-5 w-5 sm:h-5 sm:w-5 2xl:h-8 2xl:w-8" />
           </button>
@@ -299,9 +325,13 @@ export default memo(function PlayerPage({ onClose }: Props) {
               aria-pressed={showTranslation}
               aria-label={showTranslation ? '隐藏翻译歌词' : '显示翻译歌词'}
               className={`om-press flex h-9 min-w-9 items-center justify-center rounded-full border px-2.5 text-xs font-medium transition-colors sm:h-10 sm:min-w-10 ${
-                showTranslation
-                  ? 'border-white/25 bg-white/[0.16] text-white'
-                  : 'border-white/[0.09] bg-white/[0.05] text-white/60 hover:bg-white/[0.12] hover:text-white'
+                retro
+                  ? (showTranslation
+                      ? 'border-[#e8d9b8]/40 bg-[#f5ecd7]/[0.18] text-[#f7efdb]'
+                      : 'border-[#e8d9b8]/[0.18] bg-[#f5ecd7]/[0.05] text-[#f5ecd7]/60 hover:bg-[#f5ecd7]/[0.13] hover:text-[#f7efdb]')
+                  : (showTranslation
+                      ? 'border-white/25 bg-white/[0.16] text-white'
+                      : 'border-white/[0.09] bg-white/[0.05] text-white/60 hover:bg-white/[0.12] hover:text-white')
               }`}
             >
               译
@@ -310,13 +340,19 @@ export default memo(function PlayerPage({ onClose }: Props) {
         )}
 
         {canAdjustLyrics && (
-          <div className="flex items-center gap-0.5 rounded-full border border-white/[0.09] bg-white/[0.05] p-0.5">
+          <div className={`flex items-center gap-0.5 rounded-full border p-0.5 ${
+            retro ? 'border-[#e8d9b8]/[0.18] bg-[#f5ecd7]/[0.05]' : 'border-white/[0.09] bg-white/[0.05]'
+          }`}>
             <Tooltip side="bottom" content={`歌词提前 0.5s${lyricOffset === 0 ? '' : `（${lyricOffset > 0 ? '+' : ''}${lyricOffset.toFixed(1)}s）`}`}>
               <button
                 type="button"
                 onClick={() => void handleAdjustLyrics(-0.5)}
                 disabled={adjustingLyrics || !lyrics.length || lyricOffset <= -30}
-                className="om-press flex h-8 w-8 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 sm:h-9 sm:w-9"
+                className={`om-press flex h-8 w-8 items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 disabled:opacity-40 sm:h-9 sm:w-9 ${
+                  retro
+                    ? 'text-[#f5ecd7]/75 hover:bg-[#f5ecd7]/[0.13] hover:text-[#f7efdb] focus-visible:outline-[#f5ecd7]'
+                    : 'text-white/75 hover:bg-white/[0.12] hover:text-white focus-visible:outline-white'
+                }`}
                 aria-label="歌词提前 0.5 秒"
               >
                 <span key={nudgeCcwSeq} className={nudgeCcwSeq > 0 ? 'om-lyric-nudge-ccw' : 'inline-flex'}>
@@ -327,7 +363,7 @@ export default memo(function PlayerPage({ onClose }: Props) {
             {(offsetHudVisible || lyricOffset !== 0) && (
               <span
                 key={lyricOffset}
-                className="om-saved-badge-in px-1.5 text-[11px] font-medium tabular-nums text-white/85"
+                className={`om-saved-badge-in px-1.5 text-[11px] font-medium tabular-nums ${retro ? 'text-[#f5ecd7]/85' : 'text-white/85'}`}
               >
                 {lyricOffset === 0 ? '0.0s' : `${lyricOffset > 0 ? '+' : ''}${lyricOffset.toFixed(1)}s`}
               </span>
@@ -338,7 +374,11 @@ export default memo(function PlayerPage({ onClose }: Props) {
                 type="button"
                 onClick={() => void handleAdjustLyrics(0.5)}
                 disabled={adjustingLyrics || !lyrics.length || lyricOffset >= 30}
-                className="om-press flex h-8 w-8 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40 sm:h-9 sm:w-9"
+                className={`om-press flex h-8 w-8 items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 disabled:opacity-40 sm:h-9 sm:w-9 ${
+                  retro
+                    ? 'text-[#f5ecd7]/75 hover:bg-[#f5ecd7]/[0.13] hover:text-[#f7efdb] focus-visible:outline-[#f5ecd7]'
+                    : 'text-white/75 hover:bg-white/[0.12] hover:text-white focus-visible:outline-white'
+                }`}
                 aria-label="歌词延后 0.5 秒"
               >
                 <span key={nudgeCwSeq} className={nudgeCwSeq > 0 ? 'om-lyric-nudge-cw' : 'inline-flex'}>
@@ -353,7 +393,11 @@ export default memo(function PlayerPage({ onClose }: Props) {
           <button
             type="button"
             onClick={handleCopyTvLink}
-            className="om-press flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.09] bg-white/[0.05] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white sm:h-10 sm:w-10"
+            className={`om-press flex h-9 w-9 items-center justify-center rounded-full border transition-colors sm:h-10 sm:w-10 ${
+              retro
+                ? 'border-[#e8d9b8]/[0.18] bg-[#f5ecd7]/[0.05] text-[#f5ecd7]/75 hover:bg-[#f5ecd7]/[0.15] hover:text-[#f7efdb]'
+                : 'border-white/[0.09] bg-white/[0.05] text-white/75 hover:bg-white/[0.14] hover:text-white'
+            }`}
             aria-label="TV 歌词"
           >
             {tvCopied ? (
@@ -363,6 +407,22 @@ export default memo(function PlayerPage({ onClose }: Props) {
             ) : (
               <Tv className="h-4 w-4 sm:h-5 sm:w-5" />
             )}
+          </button>
+        </Tooltip>
+
+        <Tooltip side="bottom" content={retro ? '现代主题' : '复古黑胶'}>
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            aria-pressed={retro}
+            aria-label={retro ? '切换到现代主题' : '切换到复古黑胶主题'}
+            className={`om-press flex h-9 w-9 items-center justify-center rounded-full border transition-colors sm:h-10 sm:w-10 ${
+              retro
+                ? 'border-[#e0b56a]/50 bg-[#e0b56a]/[0.16] text-[#f0d9a0] hover:bg-[#e0b56a]/[0.24]'
+                : 'border-white/[0.09] bg-white/[0.05] text-white/75 hover:bg-white/[0.14] hover:text-white'
+            }`}
+          >
+            <Disc3 className="h-4 w-4 sm:h-5 sm:w-5" />
           </button>
         </Tooltip>
       </header>
@@ -375,8 +435,9 @@ export default memo(function PlayerPage({ onClose }: Props) {
               aria-hidden="true"
               className="pointer-events-none absolute -inset-12 rounded-full opacity-75"
               style={{
-                background:
-                  'radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgb(var(--om-accent-rgb) / 0.12) 34%, transparent 68%)',
+                background: retro
+                  ? 'radial-gradient(circle, rgba(255,205,130,0.17) 0%, rgba(214,150,60,0.11) 34%, transparent 68%)'
+                  : 'radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgb(var(--om-accent-rgb) / 0.12) 34%, transparent 68%)',
               }}
             />
             <Tooltip content={isFavorite(current) ? '双击取消收藏' : '双击收藏'}>
@@ -385,6 +446,7 @@ export default memo(function PlayerPage({ onClose }: Props) {
                   coverUrl={coverUrl}
                   isPlaying={isPlaying}
                   size="large"
+                  variant={playerTheme}
                   className="origin-center scale-[0.92] sm:scale-100"
                   onDoubleClick={handleVinylDoubleClick}
                   heartBurstSeq={vinylHeartSeq}
@@ -393,16 +455,24 @@ export default memo(function PlayerPage({ onClose }: Props) {
             </Tooltip>
           </div>
           {/* 同频状态胶囊：赋予歌词页「一起听歌」的仪式感 */}
-          <div className="mt-4 hidden items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.06] px-3.5 py-1.5 text-xs text-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] lg:inline-flex">
+          <div className={`mt-4 hidden items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs lg:inline-flex ${
+            retro
+              ? 'border-[#e8d9b8]/[0.16] bg-[#f5ecd7]/[0.06] text-[#e8d9b8]/75 shadow-[inset_0_1px_0_rgba(245,236,215,0.14)]'
+              : 'border-white/[0.1] bg-white/[0.06] text-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+          }`}>
             <span
-              className={`h-1.5 w-1.5 rounded-full ${isPlaying ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-white/35'}`}
+              className={`h-1.5 w-1.5 rounded-full ${
+                isPlaying
+                  ? (retro ? 'bg-[#e8b34b] shadow-[0_0_8px_rgba(232,179,75,0.85)]' : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]')
+                  : (retro ? 'bg-[#e8d9b8]/35' : 'bg-white/35')
+              }`}
               aria-hidden="true"
             />
-            <span className="max-w-[12rem] truncate font-medium text-white/88">{roomName || '音乐房间'}</span>
+            <span className={`max-w-[12rem] truncate font-medium ${retro ? 'text-[#f7efdb]/88' : 'text-white/88'}`}>{roomName || '音乐房间'}</span>
             {listenerCount > 0 && (
               <>
-                <span className="text-white/25" aria-hidden="true">·</span>
-                <span className="tabular-nums text-white/62">{listenerCount} 人同频</span>
+                <span className={retro ? 'text-[#e8d9b8]/25' : 'text-white/25'} aria-hidden="true">·</span>
+                <span className={`tabular-nums ${retro ? 'text-[#e8d9b8]/62' : 'text-white/62'}`}>{listenerCount} 人同频</span>
               </>
             )}
           </div>
@@ -418,6 +488,7 @@ export default memo(function PlayerPage({ onClose }: Props) {
             qualityLabel={qualityLabel}
             size="large"
             mobileCentered
+            tone={playerTheme}
           />
 
           <SyncedLyricsPane
@@ -427,13 +498,18 @@ export default memo(function PlayerPage({ onClose }: Props) {
             size="large"
             scrollable
             mobileCentered
+            tone={playerTheme}
           />
         </div>
       </div>
 
       <footer className="relative z-10 mx-auto w-full max-w-3xl flex-shrink-0 px-3 pt-1.5 pb-[max(0.85rem,env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-2 sm:pb-[max(1.35rem,env(safe-area-inset-bottom,0px))] 2xl:max-w-4xl 2xl:px-10 2xl:pt-4 2xl:pb-[max(2.25rem,env(safe-area-inset-bottom,0px))]">
-        <div className="rounded-[26px] border border-white/[0.11] bg-black/[0.28] px-4 py-3 shadow-[0_18px_48px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md sm:rounded-[30px] sm:px-7 sm:py-4">
-        <div className="mb-1.5 flex justify-between text-xs tabular-nums text-white/55 sm:mb-2 sm:text-sm 2xl:text-lg">
+        <div className={`rounded-[26px] border px-4 py-3 backdrop-blur-md sm:rounded-[30px] sm:px-7 sm:py-4 ${
+          retro
+            ? 'border-[#e8d9b8]/[0.18] bg-[#201305]/[0.55] shadow-[0_18px_48px_rgba(10,5,0,0.45),inset_0_1px_0_rgba(245,236,215,0.14)]'
+            : 'border-white/[0.11] bg-black/[0.28] shadow-[0_18px_48px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.12)]'
+        }`}>
+        <div className={`mb-1.5 flex justify-between text-xs tabular-nums sm:mb-2 sm:text-sm 2xl:text-lg ${retro ? 'text-[#e8d9b8]/55' : 'text-white/55'}`}>
           <PlaybackTimeLabel song={current} mode="elapsed" />
           <PlaybackTimeLabel song={current} mode="duration" />
         </div>
@@ -444,8 +520,8 @@ export default memo(function PlayerPage({ onClose }: Props) {
             onSeek={handleSeek}
             disabled={!canSeek}
             className="h-1.5 2xl:h-2"
-            trackClassName="bg-white/20"
-            fillClassName="bg-white"
+            trackClassName={retro ? 'bg-[#e8d9b8]/20' : 'bg-white/20'}
+            fillClassName={retro ? 'bg-[#e6bc6e]' : 'bg-white'}
             thumbClassName="h-3 w-3 2xl:h-4 2xl:w-4"
             showThumb
           />
@@ -456,12 +532,12 @@ export default memo(function PlayerPage({ onClose }: Props) {
             compact
             iconClassName="w-4 h-4 sm:w-5 sm:h-5 2xl:w-6 2xl:h-6"
             sliderClassName="h-20 sm:h-24 2xl:h-32"
-            buttonClassName="w-10 h-10 sm:w-11 sm:h-11 2xl:w-16 2xl:h-16 text-white/75 hover:text-white"
+            buttonClassName={`w-10 h-10 sm:w-11 sm:h-11 2xl:w-16 2xl:h-16 ${retro ? 'text-[#f5ecd7]/75 hover:text-[#f7efdb]' : 'text-white/75 hover:text-white'}`}
           />
 
           <FavoriteButton
             song={current}
-            className="h-10 w-10 text-white/75 hover:text-rose-300 sm:h-11 sm:w-11 2xl:h-16 2xl:w-16"
+            className={`h-10 w-10 sm:h-11 sm:w-11 2xl:h-16 2xl:w-16 ${retro ? 'text-[#f5ecd7]/75 hover:text-[#eec27f]' : 'text-white/75 hover:text-rose-300'}`}
             iconClassName="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7"
           />
 
@@ -471,8 +547,12 @@ export default memo(function PlayerPage({ onClose }: Props) {
               disabled={trackLoading || !canPause}
               className={`om-liquid-play-btn flex h-14 w-14 items-center justify-center rounded-full disabled:opacity-80 sm:h-16 sm:w-16 2xl:h-20 2xl:w-20 ${
                 canPause
-                  ? 'bg-white text-black shadow-[0_6px_26px_rgba(255,255,255,0.24)]'
-                  : 'cursor-not-allowed bg-white/10 text-white/70'
+                  ? (retro
+                      ? 'bg-[#f5ecd7] text-[#33240f] shadow-[0_6px_26px_rgba(240,200,120,0.3)]'
+                      : 'bg-white text-black shadow-[0_6px_26px_rgba(255,255,255,0.24)]')
+                  : (retro
+                      ? 'cursor-not-allowed bg-[#f5ecd7]/10 text-[#f5ecd7]/70'
+                      : 'cursor-not-allowed bg-white/10 text-white/70')
               }`}
               aria-label="播放控制"
             >
@@ -495,7 +575,9 @@ export default memo(function PlayerPage({ onClose }: Props) {
               <button
                 onClick={handleSkip}
                 disabled={trackLoading}
-                className="om-press flex h-10 w-10 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50 sm:h-11 sm:w-11 2xl:h-16 2xl:w-16"
+                className={`om-press flex h-10 w-10 items-center justify-center rounded-full transition-colors disabled:opacity-50 sm:h-11 sm:w-11 2xl:h-16 2xl:w-16 ${
+                  retro ? 'text-[#f5ecd7]/75 hover:bg-[#f5ecd7]/10 hover:text-[#f7efdb]' : 'text-white/75 hover:bg-white/10 hover:text-white'
+                }`}
                 aria-label="切歌"
               >
                 {trackLoading ? (
@@ -512,7 +594,9 @@ export default memo(function PlayerPage({ onClose }: Props) {
               <button
                 onClick={handleRequestSkip}
                 disabled={hasPendingSkip}
-                className="om-press flex h-10 w-10 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40 sm:h-11 sm:w-11 2xl:h-16 2xl:w-16"
+                className={`om-press flex h-10 w-10 items-center justify-center rounded-full transition-colors disabled:opacity-40 sm:h-11 sm:w-11 2xl:h-16 2xl:w-16 ${
+                  retro ? 'text-[#f5ecd7]/75 hover:bg-[#f5ecd7]/10 hover:text-[#f7efdb]' : 'text-white/75 hover:bg-white/10 hover:text-white'
+                }`}
                 aria-label="申请切歌"
               >
                 <span key={skipNudgeSeq} className={skipNudgeSeq > 0 ? 'om-skip-nudge' : 'inline-flex items-center justify-center'}>
